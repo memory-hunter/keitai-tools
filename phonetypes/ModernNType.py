@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 class ModernNType(PhoneType):
     """
-    A class to represent a Modern NEC file structure type, and its extraction method.
+    A class to represent a Modern NEC phone type.
 
     Description:
     - Top folder contains numbered folders starting from 0.
@@ -17,12 +17,6 @@ class ModernNType(PhoneType):
     """
 
     def extract(self, top_folder_directory):
-        """
-        Extract games from the top folder directory in a Modern NEC phone file structure.
-
-        :param top_folder_directory: Top folder directory to extract games from.
-        """
-
         def process_subdirectory(subfolder, target_directory):
             logger.info('-' * 80)
 
@@ -144,11 +138,6 @@ class ModernNType(PhoneType):
 
 
     def test_structure(self, top_folder_directory):
-        """
-        Test the structure of the top folder directory to see if it is of Modern NEC file structure type.
-
-        :param top_folder_directory: Top folder directory to test the structure of.
-        """
         if not(any(folder.isdigit() for folder in os.listdir(top_folder_directory))):
             return None
 

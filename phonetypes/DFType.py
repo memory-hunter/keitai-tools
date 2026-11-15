@@ -9,23 +9,16 @@ logger = logging.getLogger(__name__)
 
 class DFType(PhoneType):
     """
-    A class to represent a D or an F phone type of structure with its extraction method.
+    A class to represent a D or an F phone type.
 
     Description:
     - One top folder containing game folders numbered starting from 00.
     - Each game folder contains a "jam", "[full/mini]jar" files. If jam doesn't exist, FJJAM.DB is used to reconstruct them.
     - "spX" files are indexed starting from 0, where X is the index.
     """
-
     needs_reconstruction = False
 
     def extract(self, top_folder_directory):
-        """
-        Extract games from the top folder directory in a D or F phone file structure.
-
-        :param top_folder_directory: Top folder directory to extract games from.
-        """
-
         def process_subdirectory(subfolder, target_directory):
             logger.info('-' * 80)
 
@@ -126,12 +119,6 @@ class DFType(PhoneType):
                 process_subdirectory(folder_path, target_directory)
 
     def test_structure(self, top_folder_directory):
-        """
-        Test the structure of the top folder directory to see if it is of D/F file structure type.
-
-        :param top_folder_directory: Top folder directory to test the structure of.
-        """
-
         keywords = [
             "ENTRY",
             "JAVAADL",

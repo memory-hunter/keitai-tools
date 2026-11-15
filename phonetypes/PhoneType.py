@@ -2,7 +2,8 @@ from util.constants import *
 from abc import ABC, abstractmethod
 
 class PhoneType(ABC):
-
+    '''Base class to represent a phone type, with extraction and folder structure testing function.'''
+    
     def __init__(self):
         self.duplicate_count = 0
         self.encodings = ENCODINGS
@@ -14,9 +15,17 @@ class PhoneType(ABC):
 
     @abstractmethod
     def extract(self, top_folder_directory):
+        '''Method to extract given data into a format that an emulator can use.
+
+        :param top_folder_directory: Top folder directory to extract games from.
+        '''
         ...
 
     @staticmethod
     @abstractmethod
     def test_structure(self, top_folder_directory):
+        '''Method to test the given folder structure to classify which phone type data is given.
+        
+        :param top_folder_directory: Top folder directory to extract games from.
+        '''
         ...

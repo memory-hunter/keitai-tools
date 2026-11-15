@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 class MType(PhoneType):
     """
-    A class to represent Motorola phone.
+    A class to represent Motorola phone type.
 
     Description:
     - Contains trjava.log, J2MEST.SYS and USR files
@@ -17,12 +17,6 @@ class MType(PhoneType):
     """
 
     def extract(self, top_folder_directory):
-        """
-        Extract games from the top folder directory in a M phone.
-
-        :param top_folder_directory: Top folder directory to extract games from.
-        """
-
         def process_adf(adf_file_name, target_directory):
             logger.info('-' * 80)
 
@@ -106,11 +100,6 @@ class MType(PhoneType):
 
 
     def test_structure(self, top_folder_directory):
-        """
-        Test the structure of the top folder directory to see if it is of M type phone file structure type.
-
-        :param top_folder_directory: Top folder directory to test the structure of.
-        """
         required_files = ["J2MEPCK", "J2MEST.SYS", "J2MEST.USR", "trjava.log"]
         files = os.listdir(top_folder_directory)
 

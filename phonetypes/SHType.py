@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 class SHType(PhoneType):
     """
-    A class to represent a SH phone type of structure with its extraction method.
+    A class to represent a SH phone type.
 
     Description:
     - Top folder contains .apl and .scp files with same names.
@@ -23,11 +23,6 @@ class SHType(PhoneType):
     """
 
     def extract(self, top_folder_directory):
-        """
-        Extract games from the top folder directory in a SO phone file structure.
-
-        :param top_folder_directory: Top folder directory to extract games from.
-        """
         target_directory = create_target_folder(top_folder_directory)
 
         def process_file(apl_file_path):
@@ -163,11 +158,6 @@ class SHType(PhoneType):
             process_file(apl_file_path)
 
     def test_structure(self, top_folder_directory):
-        """
-        Test the structure of the top folder directory to see if it is of SH type.
-
-        :param top_folder_directory: Top folder directory to extract games from.
-        """
         files = os.listdir(top_folder_directory)
         subdirectories = [f for f in files if os.path.isdir(os.path.join(top_folder_directory, f))]
         if subdirectories:

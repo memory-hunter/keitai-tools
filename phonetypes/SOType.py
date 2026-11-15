@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 class SOType(PhoneType):
     """
-    A class to represent a SO phone type of structure with its extraction method.
+    A class to represent a SO phone type.
 
     Description:
     - Top folder contains .apl and .scp files with same names.
@@ -23,11 +23,6 @@ class SOType(PhoneType):
     """
 
     def extract(self, top_folder_directory):
-        """
-        Extract games from the top folder directory in a SO phone file structure.
-
-        :param top_folder_directory: Top folder directory to extract games from.
-        """
         # Mostly contributed by kagekiyo
 
         def process_triplet(name, current_directory):
@@ -175,11 +170,6 @@ class SOType(PhoneType):
                         process_triplet(os.path.splitext(file)[0], subdir)
 
     def test_structure(self, top_folder_directory):
-        """
-        Test the structure of the top folder directory to see if it is of SO type.
-
-        :param top_folder_directory: Top folder directory to extract games from.
-        """
         for file in os.listdir(top_folder_directory):
             if file.endswith('.dat'):
                 if os.path.exists(os.path.join(top_folder_directory, file.replace('.dat', '.jar'))) or os.path.exists(os.path.join(top_folder_directory, file.replace('.dat', '.scr'))):

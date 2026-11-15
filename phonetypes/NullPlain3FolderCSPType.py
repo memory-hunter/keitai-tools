@@ -9,8 +9,7 @@ logger = logging.getLogger(__name__)
 
 class NullPlain3FolderCSPType(PhoneType):
     """
-    A class to represent a phone with null delimited adf OR plaintext adf, using 3 folders
-    having folders inside sp folder numbered, and its extraction method.
+    A class to represent a phone type with null delimited adf OR plaintext adf, using 3 folders having folders inside sp folder numbered.
 
     Description:
     - Top folder contains 3 folders: adf, jar, sp
@@ -20,11 +19,6 @@ class NullPlain3FolderCSPType(PhoneType):
     """
 
     def extract(self, top_folder_directory):
-        """
-        Extract games from the top folder directory in this phone file structure.
-
-        :param top_folder_directory: Top folder directory to extract games from.
-        """
         target_directory = create_target_folder(top_folder_directory)
 
         for jar_file in os.listdir(os.path.join(top_folder_directory, "jar")):
@@ -153,12 +147,6 @@ class NullPlain3FolderCSPType(PhoneType):
             logger.info(f"Processed: {os.path.basename(adf_file_path)} -> {app_name}")
 
     def test_structure(self, top_folder_directory):
-        """
-        Test the structure of the top folder directory to see if it is of this type.
-
-        :param top_folder_directory: Top folder directory to extract games from.
-        """
-
         required_folders = ["adf", "jar", "sp"]
 
         folders_list = os.listdir(top_folder_directory)

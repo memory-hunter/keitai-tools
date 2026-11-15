@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 class ModernPType(PhoneType):
     """
-    A class to represent a Modern Panasonic file structure type, and its extraction method.
+    A class to represent a Modern Panasonic phone type.
 
     Description:
     - Top folder contains 3 folders: adf, jar, sp
@@ -17,11 +17,6 @@ class ModernPType(PhoneType):
     """
 
     def extract(self, top_folder_directory):
-        """
-        Extract games from the top folder directory in a Modern Panasonic phone file structure.
-
-        :param top_folder_directory: Top folder directory to extract games from.
-        """
         target_directory = create_target_folder(top_folder_directory)
 
         adf_folder = os.path.join(top_folder_directory, "adf")
@@ -122,11 +117,6 @@ class ModernPType(PhoneType):
             logger.info(f"Processed: {str(adf_index)} -> {app_name}")
 
     def test_structure(self, top_folder_directory):
-        """
-        Test the structure of the top folder directory to see if it is of Modern Panasonic file structure type.
-
-        :param top_folder_directory: Top folder directory to test the structure of.
-        """
         required_folders = ["adf", "jar", "sp"]
 
         folders_list = os.listdir(top_folder_directory)

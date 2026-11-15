@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 class SHOldType(PhoneType):
     """
-    A class to represent old SH phone type of structure with its extraction method.
+    A class to represent old SH phone type.
 
     Description:
     - Top folders containing apps have folders ending names with .JAV
@@ -17,11 +17,6 @@ class SHOldType(PhoneType):
     """
 
     def extract(self, top_folder_directory):
-        """
-        Extract games from the top folder directory in a SH phone file structure.
-
-        :param top_folder_directory: Top folder directory to extract games from.
-        """
         target_directory = create_target_folder(top_folder_directory)
 
         def process_folder(directory):
@@ -116,11 +111,6 @@ class SHOldType(PhoneType):
                 process_folder(directory)
 
     def test_structure(self, top_folder_directory):
-        """
-        Test the structure of the top folder directory to see if it is of Old SH type.
-
-        :param top_folder_directory: Top folder directory to extract games from.
-        """
         files = os.listdir(top_folder_directory)
         if not any(str(dir).lower().endswith(".jav") for dir in files):
             return None
