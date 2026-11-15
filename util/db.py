@@ -2,10 +2,13 @@
 
 from construct import *
 import os
+import logging
 import itertools
 import scsu
 from util.constants import FJJAM_WANTED_COLS
 from datetime import datetime, timedelta
+
+logger = logging.getLogger(__name__)
 
 checked_uid_struct = Struct(
     "uid" / Array(3, Int32ul),
@@ -94,7 +97,7 @@ class ReadBitSequence(Construct):
 
         if '_read_bit_entry' not in cxroot:
             cxroot['_read_bit_entry'] = 0
-        
+
         cxroot['_read_bit_entry'] >>= 1
         if (cxroot['_read_bit_entry'] & 0x1000000) == 0:
             cxroot['_read_bit_entry'] = stream_read(stream, 1, path)[0] | 0xFF000000
@@ -170,7 +173,7 @@ class StoreToc:
 
     def get_offset(self, handle):
         return self.entries[handle - 1]
-    
+
 table_token_struct = Struct(
     "iHead" / Int32ul, # head cluster ID
     "iNext" / Int32ul, # next record id?
@@ -185,7 +188,7 @@ cluster_struct = Struct(
     "data" / Array(16, If(lambda this: this.sizes[this._index] is not None, Bytes(lambda this: this.sizes[this._index])))
 )
 
-def extract_jam_objects(fjjam_path: os.PathLike, verbose=False):
+def extract_jam_objects(fjjam_path: os.PathLike):
     # Author: usernameak | /bin/cat
     with open(fjjam_path, "rb") as f:
         checked_uid = checked_uid_struct.parse(f.read(16))
@@ -207,7 +210,7 @@ def extract_jam_objects(fjjam_path: os.PathLike, verbose=False):
     # Get database table of content
     toc = StoreToc()
     toc.parse(data, store_header.iRef)
-        
+
     db_schema_offset = toc.get_offset(toc.primary)
     db_schema = db_schema_struct.parse(data[db_schema_offset:])
 
@@ -263,17 +266,17 @@ def extract_jam_objects(fjjam_path: os.PathLike, verbose=False):
                         "size" / TCardinality
                     )),
                     "data" / If(this.isInline, data_schema)
-                )            
+                )
             else:
                 raise ValueError(f"column type {column.type} not supported")
-            
+
             if (column.attributes & 1) == 0:
                 column_schema = FocusedSeq(
                     "data",
                     "exists" / ReadBitSequence(),
                     "data" / If(this.exists, column_schema)
                 )
-            
+
             # We use Optional because if there are no following entries, eof can be premature
             columns_schemas.append(column.name / Optional(column_schema))
 
@@ -281,9 +284,9 @@ def extract_jam_objects(fjjam_path: os.PathLike, verbose=False):
     table_token_offset = toc.get_offset(table.iTokenId)
     table_token = table_token_struct.parse(data[table_token_offset:])
     cur_cluster_id = table_token.iHead
-    
+
     jam_objects = []
-    
+
     while cur_cluster_id != 0:
         cluster_offset = toc.get_offset(cur_cluster_id)
         cluster = cluster_struct.parse(data[cluster_offset:])
@@ -301,10 +304,9 @@ def extract_jam_objects(fjjam_path: os.PathLike, verbose=False):
             pass
 
         cur_cluster_id = cluster.iNext & 0xFFFFFF
-    
-    if verbose:
-        print(f"Parsed {len(jam_objects)} valid entries from the database.")
-    
+
+    logger.debug(f"Parsed {len(jam_objects)} valid entries from the database.")
+
     return jam_objects
 
 def convert_db_datetime(microseconds: int) -> datetime:

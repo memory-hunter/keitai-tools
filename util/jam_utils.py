@@ -4,26 +4,28 @@ This module contains utility functions for parsing JAM/ADF files.
 
 import struct
 import os
+import logging
 from datetime import datetime
 from urllib.parse import urlparse, parse_qs
 from util.constants import EARLY_NULL_TYPE_OFFSETS, MINIMAL_VALID_KEYWORDS, SDF_PROP_NAMES, ENCODINGS
 from util.db import extract_jam_objects, convert_db_datetime
 from util.structure_utils import inject_jam_into_folder
 
-def parse_props_00(adf_content, sp_start_offset, adf_start_offset, verbose=False) -> dict:
+logger = logging.getLogger(__name__)
+
+def parse_props_00(adf_content, sp_start_offset, adf_start_offset) -> dict:
     """
     Parse null delimited ADF file and return a dictionary of its contents.
-    
+
     :param adf_content: Null delimited ADF file content
-    :param sp_start_offset: Start offset of SP sizes:
+    :param sp_start_offset: Start offset of SP sizes
     :param adf_start_offset: Start offset of JAM section
-    
+
     :return: A dictionary of ADF contents
     """
     adf_dict = {}
-    # Determine phone type by checking the offsets
     is_early = (sp_start_offset, adf_start_offset) in EARLY_NULL_TYPE_OFFSETS
-    
+
     adf_items = filter(None, adf_content[adf_start_offset:].split(b"\00"))
     decoded = False
     for encoding in ENCODINGS:
@@ -32,14 +34,11 @@ def parse_props_00(adf_content, sp_start_offset, adf_start_offset, verbose=False
             decoded = True
             break
         except UnicodeDecodeError:
-            if verbose:
-                print(f"Warning: UnicodeDecodeError with {encoding}. Trying next encoding.")
+            logger.debug(f"UnicodeDecodeError with {encoding}. Trying next encoding.")
 
     if not decoded:
-        if verbose:
-            print(f"Warning: Could not decode with any encoding. Skipping.\n")
-        return None
-    
+        raise ValueError("Could not decode with any encoding.")
+
     adf_dict["AppName"] = adf_items[0]
 
     if not adf_items[1].startswith("http"):
@@ -48,7 +47,7 @@ def parse_props_00(adf_content, sp_start_offset, adf_start_offset, verbose=False
         adf_items.insert(1, None)
 
     adf_dict["PackageURL"] = adf_items[2]
-    
+
     if adf_items[3].startswith("CLDC"):
         adf_dict["ConfigurationVer"] = adf_items[3]
     else:
@@ -62,22 +61,18 @@ def parse_props_00(adf_content, sp_start_offset, adf_start_offset, verbose=False
         adf_items.insert(5, None)
 
     adf_dict["LastModified"] = adf_items[6]
-    
+
     try:
-        # Try parsing the full string
         dt_obj = datetime.strptime(adf_dict["LastModified"], "%a, %d %b %Y %H:%M:%S")
     except ValueError as e:
         if "unconverted data remains:" in str(e):
-            # Trim off the unconverted portion
             valid_len = len(adf_dict["LastModified"]) - len(str(e).split("unconverted data remains:")[1].strip())
             trimmed_str = adf_dict["LastModified"][:valid_len].strip()
             dt_obj = datetime.strptime(trimmed_str, "%a, %d %b %Y %H:%M:%S")
         else:
-            raise  # Re-raise any other parsing errors
+            raise
 
-    # Format the datetime object
     formatted_date = dt_obj.strftime("%a, %d %b %Y %H:%M:%S")
-    
     adf_dict["LastModified"] = formatted_date
 
     other_items = []
@@ -94,82 +89,74 @@ def parse_props_00(adf_content, sp_start_offset, adf_start_offset, verbose=False
                 adf_dict["AppIcon"] = adf_item
             else:
                 other_items.append(adf_item)
-            
+
     adf_dict["UseNetwork"] = 'http'
     adf_dict["UseBrowser"] = 'launch'
     adf_dict["LaunchApp"] = 'yes'
     adf_dict["GetUtn"] = 'terminalid,userid'
-            
-    # Read SP sizes    
+
     if is_early:
-        sp_sizes = read_spsize_00_early(adf_content, sp_start_offset, verbose)
+        sp_sizes = read_spsize_00_early(adf_content, sp_start_offset)
     else:
-        sp_sizes = read_spsize_00(adf_content, sp_start_offset, verbose=verbose)
-    
-    # Format it into JAM string
+        sp_sizes = read_spsize_00(adf_content, sp_start_offset)
+
     adf_dict["SPsize"] = ",".join(map(str, sp_sizes))
 
-    if verbose:
-        print("ADF contents found:")
-        for k, v in adf_dict.items():
-            print(f"{k}: {v}")
-        print(f"Other items found: {other_items}\n")
-        
+    logger.debug("ADF contents found:")
+    for k, v in adf_dict.items():
+        logger.debug(f"  {k}: {v}")
+    logger.debug(f"Other items found: {other_items}")
+
     return adf_dict
 
-def read_spsize_00(adf_content, start_offset, verbose=False) -> list:
+def read_spsize_00(adf_content, start_offset) -> list:
     """
     Read SP sizes from null delimited ADF file.
-    
+
     :param adf_content: Null delimited ADF file content
     :param start_offset: Start offset of SP sizes
-    
+
     :return: A list of SP sizes
     """
     integers = []
     offset = start_offset
-    
-    # Extract 64 bytes from the starting offset
+
     extracted_bytes = adf_content[offset:offset + 64]
-    
-    # Iterate over the extracted bytes in chunks of 4 bytes
+
     for i in range(0, len(extracted_bytes), 4):
         integer = struct.unpack('<I', extracted_bytes[i:i + 4])[0]
         if integer != 0xFFFFFFFF:
             integers.append(integer)
-    
-    # Check if any SP size is 0
+
     if 0 in integers:
         raise ValueError(f"SP sizes are invalid: {integers}")
-        
-    if verbose:
-        print(f"Scratchpad sizes found: {integers}\n")
-    
+
+    logger.debug(f"Scratchpad sizes found: {integers}")
+
     return integers
 
-def read_spsize_00_early(adf_content, start_offset, verbose=False):
+def read_spsize_00_early(adf_content, start_offset):
     """
-    Read SP size from null delimited early FOMA phone ADF file. It only contains one SP size and can't be split.
-    
+    Read SP size from null delimited early FOMA phone ADF file.
+
     :param adf_content: Null delimited ADF file content
     :param start_offset: Start offset of SP sizes
-    
+
     :return: A list of SP size
     """
     integers = []
     integers.append(struct.unpack('<I', adf_content[start_offset:start_offset + 4])[0])
-    
-    if verbose:
-        print(f"Scratchpad sizes found: {integers}\n")
-    
+
+    logger.debug(f"Scratchpad sizes found: {integers}")
+
     return integers
 
-def parse_props_plaintext(adf_content, verbose=False) -> dict:
+def parse_props_plaintext(adf_content) -> dict:
     """
     Parse plaintext ADF file and return a dictionary of its contents.
-    
+
     :param adf_content: Plaintext ADF file content
-    
+
     :return: A dictionary of plaintext ADF contents
     """
     keys = {}
@@ -184,19 +171,17 @@ def parse_props_plaintext(adf_content, verbose=False) -> dict:
                 name = name[name.rfind("\x00")+1:]
             keys[name] = value.strip()
 
-    if verbose:
-        print("JAM properties found.")
-        for key, value in keys.items():
-            print(f"{key}: {value}")
-        print()
+    logger.debug("JAM properties found.")
+    for key, value in keys.items():
+        logger.debug(f"  {key}: {value}")
     return keys
 
-def parse_valid_name(package_url, verbose=False) -> str:
+def parse_valid_name(package_url) -> str:
     """
     Parse valid app name from PackageURL.
-    
+
     :param package_url: PackageURL of the app
-    
+
     :return: Valid app name
     """
     parsed_url = urlparse(package_url)
@@ -214,20 +199,17 @@ def parse_valid_name(package_url, verbose=False) -> str:
                 break
         if not result:
             raise ValueError(f"No valid app name found in {package_url}")
-    # discriminate if it's just .{format}"
     if (result[0] == '.' and len(result) == 4) or result == '':
         raise ValueError(f"No valid app name found in {package_url}")
-    if verbose:
-        print(f"Valid app name found: {result}\n")
-    # Return a sanitized version of the app name (it could be a URL, so take the last part of the path)
+    logger.debug(f"Valid app name found: {result}")
     return os.path.basename(result).split('.')[0]
 
 def fmt_plaintext_jam(adf_dict) -> str:
     """
     Format ADF dictionary into plaintext JAM format.
-    
+
     :param adf_dict: ADF dictionary
-    
+
     :return: Plaintext JAM format
     """
     jam = ""
@@ -239,9 +221,9 @@ def fmt_spsize_header(sp_size_list) -> bytes:
     """
     Format SP sizes into header format.
     Format: SP sizes in 4 bytes each, if not 64 bytes overall, append 0xFFFFFFFF
-    
+
     :param sp_size_list: List of SP sizes
-    
+
     :return: Header format of SP sizes
     """
     sp_size_header = b""
@@ -254,7 +236,7 @@ def fmt_spsize_header(sp_size_list) -> bytes:
 def find_plausible_keywords_for_validity(adf_file) -> bool:
     """
     Find plausible keywords for validity of the ADF file.
-    
+
     :return: True if the ADF file has some keywords which may make it valid, False otherwise
     """
     return all(keyword in str(adf_file) for keyword in MINIMAL_VALID_KEYWORDS)
@@ -267,9 +249,9 @@ def is_valid_sh_header(header, offset):
     :param offset: The offset to validate against.
     :return: True if valid, False otherwise.
     """
-    
+
     # a terrible heuristic pls don't beat me i know i just can't think of anything else
-    if any(byte == 0 for byte in header[offset:offset + 32]): 
+    if any(byte == 0 for byte in header[offset:offset + 32]):
         return False
     if header[offset:offset + 32] == b'':
         return False
@@ -285,16 +267,14 @@ def filter_sdf_fields(jam_props: dict) -> tuple[dict, dict]:
              and the sdf_props (which only has the removed fields).
     """
     sdf_props = {}
-    
-    # Safely remove 'PackageURL' if it exists.
+
     if 'PackageURL' in jam_props:
         sdf_props['PackageURL'] = jam_props['PackageURL']
-    
-    # Remove any additional SDF keys as defined in SDF_PROP_NAMES.
+
     for key in SDF_PROP_NAMES:
         if key in jam_props:
             sdf_props[key] = jam_props.pop(key)
-    
+
     return jam_props, sdf_props
 
 def assemble_jam(jam_obj) -> dict:
@@ -305,7 +285,7 @@ def assemble_jam(jam_obj) -> dict:
     package_url = jam_obj.get("packageUrl", None)
     jam_dict["PackageURL"] = package_url.data if package_url is not None else None
     jam_dict["AppSize"] = jam_obj.get("jar_Size", None)
-    
+
     jam_dict["SPsize"] = []
 
     for i in range(15):
@@ -318,7 +298,7 @@ def assemble_jam(jam_obj) -> dict:
         jam_dict.pop("SPsize", None)
     else:
         jam_dict["SPsize"] = ",".join(jam_dict["SPsize"])
-    
+
     app_class = jam_obj.get("appClass", None)
     jam_dict["AppClass"] = app_class.data if app_class is not None else None
 
@@ -339,17 +319,16 @@ def assemble_jam(jam_obj) -> dict:
     jam_dict["DrawArea"] = f"{jam_obj.get('drawAreaWidth', 0)}x{jam_obj.get('drawAreaHeight', 0)}" if jam_obj.get('drawAreaWidth', 0) and jam_obj.get('drawAreaHeight', 0) else None
 
     jam_dict = {key: value for key, value in jam_dict.items() if value is not None}
-    
+
     return jam_dict
 
-def parse_jam_objects(java_folder_path: str, verbose=False):
-    jam_objects = extract_jam_objects(os.path.join(java_folder_path, "FJJAM.DB"), verbose)
+def parse_jam_objects(java_folder_path: str):
+    jam_objects = extract_jam_objects(os.path.join(java_folder_path, "FJJAM.DB"))
     for obj in jam_objects:
         jam_dict = assemble_jam(obj)
         id = obj["app_No"]
-        inject_jam_into_folder(java_folder_path, id, fmt_plaintext_jam(jam_dict), verbose)
-    if verbose:
-        print("JAM reconstruction from database complete without errors.", end="\n\n")
+        inject_jam_into_folder(java_folder_path, id, fmt_plaintext_jam(jam_dict))
+    logger.debug("JAM reconstruction from database complete without errors.")
 
 def remove_garbage_so(content, interval=0x4000, header=0x20, footer=0x13, oob=0x2):
     content_ = content[header: len(content) - footer]
@@ -365,20 +344,19 @@ def remove_garbage_so(content, interval=0x4000, header=0x20, footer=0x13, oob=0x
 def swap_spsize_header_endian(header_bytes: bytes) -> bytes:
     """
     Swap endianness of each 4-byte SP size in the header, stopping at 0xFFFFFFFF.
-    
+
     :param header_bytes: 64-byte header
     :return: Header with each 4-byte word swapped unless 0xFFFFFFFF is encountered
     """
     swapped_header = b""
-    
+
     for i in range(0, len(header_bytes), 4):
         chunk = header_bytes[i:i+4]
-        
+
         if chunk == b"\xFF\xFF\xFF\xFF":
             swapped_header += chunk
         else:
-            # Unpack as little-endian, repack as big-endian (or vice versa)
             value = struct.unpack("<I", chunk)[0]
             swapped_header += struct.pack(">I", value)
-    
+
     return swapped_header

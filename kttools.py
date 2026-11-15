@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 import os
+import logging
 import argparse
+from util.structure_utils import get_output_folder_name
+from util.log import setup_logging
 from util.postprocess import *
 from phonetypes import DFType, SHType, Null3FolderType, ModernNType, NullPlain3FolderType, NullPlain3FolderCSPType, ModernPType, SOType, SHOldType, MType
+
+logger = logging.getLogger(__name__)
 
 PHONE_TYPES = {
     "SH": SHType.SHType,
@@ -38,19 +43,18 @@ def main():
     parser.add_argument('--verbose', action='store_true', help='Enable verbose mode.')
     args = parser.parse_args()
 
-    print(f"Verbose mode is {'on' if args.verbose else 'off'}")
+    setup_logging(verbose=args.verbose)
 
     phone_type_name, phone_type_instance = get_phone_type(args.top_folder_directory)
     if not phone_type_instance:
-        print(f"Directory {args.top_folder_directory} does not match any known phone type. Quitting")
+        logger.error(f"Directory {args.top_folder_directory} does not match any known phone type.")
         return
 
-    print(f"Detected phone type: {phone_type_name}. Extracting...")
+    logger.info(f"Detected phone type: {phone_type_name}. Extracting...")
     try:
-        phone_type_instance.extract(os.path.abspath(args.top_folder_directory), verbose=args.verbose)
+        phone_type_instance.extract(os.path.abspath(args.top_folder_directory))
     except Exception as e:
-        print("Extraction failed with an exception.")
-        print(f"Message is {e}")
+        logger.error(f"Extraction failed: {e}")
         print("If you think the phone type was misdetected")
         print("Please enter a possible phone type:")
         temptypes = dict(enumerate(PHONE_TYPES.keys()))
@@ -59,12 +63,18 @@ def main():
         type = input("Which type: ")
         phone_type_instance = get_phone_type(args.top_folder_directory, temptypes[int(type)])
         if not phone_type_instance:
-            print(f"Directory {args.top_folder_directory} does not match the entered phone type. Quitting")
+            logger.error(f"Directory {args.top_folder_directory} does not match the entered phone type.")
             return
         phone_type_instance().extract(os.path.abspath(args.top_folder_directory))
     output_folder = os.path.abspath(os.path.join(args.top_folder_directory, os.pardir, get_output_folder_name()))
+    jam_utils_logger = logging.getLogger('util.jam_utils')
+    prev_level = jam_utils_logger.level
+    jam_utils_logger.setLevel(logging.INFO)
     for func, _ in POSTPROCESS_OPTIONS:
         func(output_folder)
+    jam_utils_logger.setLevel(prev_level)
+
+    logger.info("Processing finished without errors.")
 
 if __name__ == '__main__':
     main()
