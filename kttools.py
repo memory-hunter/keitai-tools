@@ -61,13 +61,10 @@ def main():
         if not phone_type_instance:
             print(f"Directory {args.top_folder_directory} does not match the entered phone type. Quitting")
             return
-        phone_type_instance().extract(os.path.abspath(args.top_folder_directory), verbose=args.verbose)
-
-    output_folder = os.path.abspath(os.path.join(args.top_folder_directory, os.pardir, 'output'))
+        phone_type_instance().extract(os.path.abspath(args.top_folder_directory))
+    output_folder = os.path.abspath(os.path.join(args.top_folder_directory, os.pardir, get_output_folder_name()))
     for func, _ in POSTPROCESS_OPTIONS:
-        func(output_folder, verbose=args.verbose)
-        
-    print("Processing finished without errors.")
+        func(output_folder)
 
 if __name__ == '__main__':
     main()
